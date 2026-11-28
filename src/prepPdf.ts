@@ -1,3 +1,4 @@
+import { loanRows } from './lampLoans';
 import { GEL_COLORS } from './types';
 import type { Data } from './types';
 import { describe } from './ref';
@@ -340,6 +341,13 @@ export async function buildPrepPdf(data: Data, showId: string, now = new Date())
       doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.text(e.dates + (e.accessories.length ? `  |  accessoires : ${e.accessories.join(', ')}` : ''), M + 14, y + 3.6, { maxWidth: W - 2 * M - 14 }); doc.setTextColor(0);
       doc.setDrawColor(200); doc.setLineWidth(0.1); doc.line(M, y + 5.2, W - M, y + 5.2); y += 10;
     }
+  }
+  // lampes prêtées par un tiers (ex. une compagnie) : une ligne par lot, à réceptionner
+  const loans = loanRows(data, showId);
+  if (loans.length) {
+    bar('Lampes prêtées', loans.reduce((n, l) => n + l.qty, 0), true); y += 3;
+    for (const l of loans) { ensure(9); doc.setDrawColor(29, 107, 255); doc.setLineWidth(0.3); doc.rect(M + 6, y - 3.4, 4, 4);
+      doc.setTextColor(29, 107, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.text(l.text, M + 14, y, { maxWidth: W - 2 * M - 14 }); doc.setTextColor(0); y += 8; }
   }
   // gélatines à couper puis accessoires à préparer (mêmes sections que dans le rapport de démontage)
   const ctx: PdfCtx = { doc, M, W, get y() { return y; }, set y(v: number) { y = v; }, ensure };

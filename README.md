@@ -336,6 +336,14 @@ Sur l'écran de connexion, « Demander à s'inscrire » ouvre un formulaire (pr�
 - **Droits** : voir = tout le monde ; pastille et interrupteur = régisseur général et admin (vérifié en base).
 - Non repris : l'auto-répartition (`reallocate_all`) ignore les positions (les demandes n'en ont pas).
 
+## PAR « sans lampe », lampes prêtées et liste de prépa sans projecteur (v1.70.0)
+Cas type : une compagnie vient avec ses lampes de PAR.
+- **« Sans lampe »** est une lampe du catalogue (id `sans-lampe`) : proposée dans les demandes de matériel, l'affectation, le changement rapide de lampe, la fiche du projecteur et la modification par lot. La fiche d'un PAR affiche donc toujours son état réel (« Sans lampe »), et la feuille de patch aussi.
+- **Lampes prêtées** : dans « Matériel demandé », bouton « + Lampes prêtées » (lampe, quantité, prêtées par). Elles apparaissent sur la liste de prépa PDF (section bleue « Lampes prêtées »). Un avertissement signale si leur nombre ne correspond pas au nombre de PAR sans lampe.
+- **Liste de prépa sans projecteur affecté** : le bouton est actif dès qu'il y a une demande ou des lampes prêtées (le PDF liste le « Reste à sortir du stock »).
+- Droits : voir = technicien et plus ; ajouter / retirer = les mêmes que la demande de matériel (assigné au spectacle). Écritures par la fonction `set_lamp_loan`, journalisées.
+- Non repris : pas de liste à cocher dans l'appli (le scan de prépa fait cet office).
+
 ## Correctif gélatine de la feuille de patch (v1.68.5)
 
 La petite croix d'une gélatine affichait « Could not find the function public.patch_delete_gel(p_id, p_show) » : l'appli envoyait un paramètre en trop (défaut présent depuis la v1.24). Corrigé côté appli, aucun SQL.
@@ -464,6 +472,7 @@ Bouton bleu « Patch / Focus » dans l'en-tête d'une fiche de spectacle (`#/pat
 | `schema.sql` (v1.52.0) | fonction `report_fault_sav` | v1.52.0 |
 | `schema.sql` (v1.57.1) | fonction `immo_last_day`, règles de disponibilité (`item_conflict`, `item_blocked`, `reallocate_all`), `resolve_fault` referme le SAV | v1.57.1 |
 | `schema.sql` (v1.63.0) | table `game_scores`, fonctions `submit_score` et `delete_score` (jeu caché) | v1.63.0 |
+| `schema.sql` (v1.70.0) | lampe « Sans lampe », table `show_lamp_loans`, fonction `set_lamp_loan`, `set_lamp` accepte « Sans lampe » | v1.70.0 |
 | `schema.sql` (v1.68.3) | `set_lamp` répercute le changement de lampe sur les spectacles en cours (feuille de patch) | v1.68.3 |
 | `schema.sql` (v1.68.0) + fonction `push-notify` à redéployer | retrait automatique d'un projecteur en panne / SAV d'un spectacle à venir : table `show_removals`, `push_targets_removal`, `reallocate_all` ; l'action `removals` de la fonction envoie la notification | v1.68.0 |
 | `schema.sql` (v1.67.0) | jeu caché ouvert aux techniciens (lecture du classement et `submit_score`) : à rejouer pour que les techniciens puissent y jouer | v1.67.0 |

@@ -10,11 +10,12 @@ import { confirmBox } from '../ui/dialog';
 import { toast } from '../ui/toast';
 import { friendlyError, isNetworkMessage } from '../netError';
 import { inUpcomingShows, planItem, summarize, validateChanges } from '../batchEdit';
+import { NO_LAMP } from '../lamps';
 import type { BatchChanges, BatchStep } from '../batchEdit';
 
 export const batchView: ViewFactory = () => ({
   mount(root) {
-    const lamps = view().lamps.filter((l) => /^CP\d+/i.test(l.name));   // mêmes lampes que le changement rapide à l'unité
+    const lamps = view().lamps.filter((l) => /^CP\d+/i.test(l.name) || l.id === NO_LAMP);   // mêmes lampes que le changement rapide à l'unité
     const lot: number[] = [];
     root.innerHTML = `<div class="page stack"><a href="#/more" class="sub">‹ Plus</a><h1>Modification par lot</h1>
       <div class="sub">1. Coche ce que tu veux modifier · 2. scanne tout le lot · 3. applique à tous.</div>

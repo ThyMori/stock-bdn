@@ -8,6 +8,8 @@ import { fullName, gelCss, showColor, SHOW_COLORS } from '../types';
 import { gelColorOf, splitGelRefs } from '../gels';
 import { POSITION_GROUPS } from '../patch';
 import { isKeeping } from '../keepFault';
+import { NO_LAMP } from '../lamps';
+import { loanMismatch, loanRows } from '../lampLoans';
 import { removalBanners } from '../removals';
 import { alertText, blockedReason, externalLabel, showAlerts } from '../alerts';
 import { similarNames } from '../patchSuggest';
@@ -63,7 +65,8 @@ export const showView: ViewFactory = ([id]) => {
     const ls = view().lamps;
     const named = PAR_LAMPS.map((n) => ls.find((l) => l.name.toUpperCase().startsWith(n))).filter((l): l is NonNullable<typeof l> => !!l);
     const list = named.length ? named : ls.filter((l) => /^CP\d+/i.test(l.name));
-    return list;
+    const none = ls.find((l) => l.id === NO_LAMP);   // « Sans lampe » toujours proposé en dernier
+    return none ? [...list, none] : list;
   };
 
   /** PAR ajouté au lot : sa lampe montée est proposée par défaut (à valider) ; sans effet si elle n'est pas dans les lampes proposées. */
@@ -154,7 +157,10 @@ export const showView: ViewFactory = ([id]) => {
         ${(() => { const gs = d.showDemandGels.filter((g) => g.demand_id === x.id).sort((a, b) => a.ref.localeCompare(b.ref, 'fr', { numeric: true }));
           return gs.length ? `<div class="gels">${gs.map((g) => `<span class="gel"><i style="background:${gelCss(g.color)}"></i>${esc(g.ref)} × ${Math.min(g.qty, x.qty)}${canAssign ? `<button class="gx" data-act="dgel-del" data-v="${g.id}" aria-label="Retirer le gel ${esc(g.ref)} de la demande">×</button>` : ''}</span>`).join('')}</div>` : ''; })()}
         ${d.showSubstitutions.filter((b) => b.demand_id === x.id).map((b) => `<div class="extline"><span class="tag ext">substitution</span><div class="grow">${b.qty} × ${esc(d.models.find((mm) => mm.id === b.model_id)?.name ?? '?')} à la place de ${esc(m?.name ?? '?')}</div>${canAssign ? `<button class="btn" data-act="sub-del" data-v="${b.id}" aria-label="Retirer cette substitution">Suppr.</button>` : ''}</div>`).join('')}
-        ${d.showExternals.filter((e) => e.demand_id === x.id).map((e) => `<div class="extline"><span class="tag ext">${e.kind === 'pret' ? 'prêt' : 'location'}</span><div class="grow">${esc(externalLabel(d, e))}<br><span class="muted">livraison ${esc(fmtDay(e.delivery_date))} · reprise ${esc(fmtDay(e.return_date))}</span></div>${canAssign ? `<button class="btn" data-act="ext-del" data-v="${e.id}" aria-label="Retirer ce prêt ou cette location">Suppr.</button>` : ''}</div>`).join('')}`).join('') || '<div class="empty">Aucune demande : ajoute-en une, ou assigne des projecteurs à la main plus haut.</div>'}`}</div>`;
+        ${d.showExternals.filter((e) => e.demand_id === x.id).map((e) => `<div class="extline"><span class="tag ext">${e.kind === 'pret' ? 'prêt' : 'location'}</span><div class="grow">${esc(externalLabel(d, e))}<br><span class="muted">livraison ${esc(fmtDay(e.delivery_date))} · reprise ${esc(fmtDay(e.return_date))}</span></div>${canAssign ? `<button class="btn" data-act="ext-del" data-v="${e.id}" aria-label="Retirer ce prêt ou cette location">Suppr.</button>` : ''}</div>`).join('')}`).join('') || '<div class="empty">Aucune demande : ajoute-en une, ou assigne des projecteurs à la main plus haut.</div>'}
+      <div class="row wrap"><h3 class="grow">Lampes prêtées</h3>${canAssign ? '<button class="btn" data-act="loan-add">+ Lampes prêtées</button>' : ''}</div>
+      ${loanRows(d, id).map((r) => `<div class="extline"><span class="tag ext">prêt</span><div class="grow">${esc(r.text)}</div>${canAssign ? `<button class="btn" data-act="loan-del" data-v="${esc(r.id)}" aria-label="Retirer ces lampes prêtées">Suppr.</button>` : ''}</div>`).join('') || '<div class="sub">Aucune : ex. une compagnie qui vient avec ses lampes (demande alors des PAR « Sans lampe »).</div>'}
+      ${(() => { const w = loanMismatch(d, id); return w ? `<div class="sub warn">${esc(w)}</div>` : ''; })()}`}</div>`;
 
     let picker = '';
     if (mode !== 'view' && canAssign) {
@@ -195,7 +201,7 @@ export const showView: ViewFactory = ([id]) => {
             <b>${mounted ? 'Monté' : 'Démonté'}</b>
             <span class="sub">${running ? 'Spectacle en cours : toujours monté.' : canMount ? 'ON = projecteurs en place ; OFF = rangés en stock.' : 'Seuls les régisseurs généraux et les admins peuvent le changer.'}</span></div>`;
         })()}
-        <div class="row wrap"><a class="btn patch-btn" href="#/patch/${esc(id)}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Patch / Focus</a><button class="btn" data-act="prep" ${mine.length ? '' : 'disabled'}><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8M9 9h3"/></svg>Générer la liste de prépa</button>
+        <div class="row wrap"><a class="btn patch-btn" href="#/patch/${esc(id)}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Patch / Focus</a><button class="btn" data-act="prep" ${mine.length || view().showDemands.some((x) => x.show_id === id) || view().showLampLoans.some((x) => x.show_id === id) ? '' : 'disabled'}><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8M9 9h3"/></svg>Générer la liste de prépa</button>
           <button class="btn" data-act="teardown"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10M18 15l2 2 3-4"/></svg>Rapport de démontage</button></div>
         ${canEdit ? `<div class="row wrap"><button class="btn" data-act="edit">Modifier</button><button class="btn" data-act="delete">Supprimer</button><button class="btn" data-act="copy-from">Utiliser le matériel d'un autre spectacle</button></div>` : ''}
         `}
@@ -432,6 +438,22 @@ export const showView: ViewFactory = ([id]) => {
         else if (act === 'sub-del') {
           if (!await confirmBox('Retirer cette substitution ? Le manque réapparaîtra.')) return;
           const r = await rpcCall('delete_substitution', { p_id: v });
+          if (r.error) err(r.error);
+        }
+        else if (act === 'loan-add') {   // lampes apportées par un tiers
+          const f = await openForm('Lampes prêtées', [
+            { name: 'lamp', label: 'Lampe', type: 'select', required: true, options: lampOptions().filter((l) => l.id !== NO_LAMP).map((l): [string, string] => [l.id, l.name]) },
+            { name: 'qty', label: 'Quantité', type: 'number', min: '1', max: '500', required: true, value: '1' },
+            { name: 'provider', label: 'Prêtées par', type: 'text', hint: 'Ex. Cie X' }
+          ], { submit: 'Ajouter', validate: (w) => !/^\d+$/.test(w.qty.trim()) || Number(w.qty) < 1 || Number(w.qty) > 500 ? 'Quantité : un nombre entre 1 et 500.' : null });
+          if (!f) return;
+          const r = await rpcCall('set_lamp_loan', { p_show: id, p_lamp: f.lamp, p_qty: Number(f.qty), p_provider: f.provider.trim() });
+          if (r.error) err(r.error); else err('');
+        }
+        else if (act === 'loan-del') {
+          const x = view().showLampLoans.find((r) => r.id === v); if (!x) return;
+          if (!await confirmBox('Retirer ces lampes prêtées ?')) return;
+          const r = await rpcCall('set_lamp_loan', { p_show: id, p_lamp: x.lamp_id, p_qty: 0, p_provider: x.provider });
           if (r.error) err(r.error);
         }
         else if (act === 'ext-del') {

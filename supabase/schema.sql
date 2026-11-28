@@ -827,7 +827,7 @@ begin
   select * into it from items where id = p_item;
   if not found then raise exception 'Projecteur % introuvable', p_item using errcode = '22023'; end if;
   select * into lm from lamps where id = p_lamp;
-  if not found or lm.name !~* '^CP[0-9]+' then raise exception 'Lampe inconnue' using errcode = '22023'; end if;
+  if not found or (lm.name !~* '^CP[0-9]+' and lm.id <> 'sans-lampe') then raise exception 'Lampe inconnue' using errcode = '22023'; end if;
   select t.name into ty from models m join item_types t on t.id = m.type_id where m.id = it.model_id;
   if ty is null or ty !~* '^PAR' then raise exception 'Le changement rapide de lampe ne concerne que les PAR' using errcode = '22023'; end if;
   if it.lamp_id is not distinct from p_lamp then return; end if;
@@ -2267,6 +2267,50 @@ update show_items set demand_id = null, pinned = false where demand_id is not nu
 select reallocate_all();
 -- v1.68.0 : les retraits créés par ce rejeu du schéma ne déclenchent pas de notification (ils restent visibles dans le bandeau)
 update show_removals set push_sent_at = now() where push_sent_at is null;
+-- ---------- v1.70.0 : PAR « sans lampe » et lampes prêtées (ex. une compagnie vient avec ses lampes) ----------
+-- « Sans lampe » est une lampe du catalogue comme les autres (id fixe) : on peut la demander pour un spectacle, l'affecter à un PAR,
+-- et la fiche du PAR la reflète quand on change sa lampe (set_lamp). Elle ne compte dans aucun stock de lampes.
+insert into lamps (id, name) values ('sans-lampe', 'Sans lampe') on conflict (id) do nothing;
+
+-- Lampes apportées par un tiers pour un spectacle (ex. 12 × CP95 prêtées par la Cie X) : affichées sur la fiche du spectacle et sur la feuille de prépa.
+create table if not exists show_lamp_loans (
+  id         uuid primary key default gen_random_uuid(),
+  show_id    uuid not null references shows(id) on delete cascade,
+  lamp_id    text not null references lamps(id) on delete cascade,
+  qty        integer not null check (qty > 0 and qty <= 500),
+  provider   text not null default '' check (length(provider) <= 80),     -- qui les prête (« Cie X »)
+  created_at timestamptz not null default now(),
+  unique (show_id, lamp_id, provider)
+);
+alter table show_lamp_loans enable row level security;
+drop policy if exists show_lamp_loans_select on show_lamp_loans;
+create policy show_lamp_loans_select on show_lamp_loans for select using (has_role('technicien'));
+revoke insert, update, delete on show_lamp_loans from authenticated, anon;
+grant select on show_lamp_loans to authenticated;
+
+-- Ajoute / change / retire (quantité 0) une ligne de lampes prêtées. Mêmes droits que la demande de matériel : il faut pouvoir agir sur le spectacle.
+create or replace function set_lamp_loan(p_show uuid, p_lamp text, p_qty int, p_provider text) returns void
+language plpgsql security definer set search_path = public as $$
+declare nm text; ln text; prov text := left(btrim(coalesce(p_provider, '')), 80);
+begin
+  if not can_act_show(p_show) then raise exception 'Droits insuffisants : tu n''es pas assigné à ce spectacle' using errcode = '42501'; end if;
+  select name into nm from shows where id = p_show;
+  if not found then raise exception 'Spectacle introuvable' using errcode = '22023'; end if;
+  select name into ln from lamps where id = p_lamp;
+  if ln is null or p_lamp = 'sans-lampe' then raise exception 'Lampe inconnue' using errcode = '22023'; end if;
+  if p_qty is null or p_qty < 0 or p_qty > 500 then raise exception 'Quantité invalide' using errcode = '22023'; end if;
+  if p_qty = 0 then
+    delete from show_lamp_loans where show_id = p_show and lamp_id = p_lamp and provider = prov;
+    perform log_event('SPECTACLE', format('« %s » : lampes prêtées retirées (%s%s)', nm, ln, case when prov <> '' then ', ' || prov else '' end));
+  else
+    insert into show_lamp_loans (show_id, lamp_id, qty, provider) values (p_show, p_lamp, p_qty, prov)
+      on conflict (show_id, lamp_id, provider) do update set qty = excluded.qty;
+    perform log_event('SPECTACLE', format('« %s » : %s × %s prêtées%s', nm, p_qty, ln, case when prov <> '' then ' par ' || prov else '' end));
+  end if;
+end $$;
+revoke all on function set_lamp_loan(uuid, text, int, text) from public, anon;
+grant execute on function set_lamp_loan(uuid, text, int, text) to authenticated;
+
 -- v1.68.5 : rattrapage — spectacles EN COURS : la lampe affichée sur la feuille de patch est la lampe réellement montée (changements de lampe faits avant la v1.68.3)
 update show_items si set lamp_id = i.lamp_id
   from items i, shows sh

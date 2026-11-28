@@ -1,3 +1,4 @@
+import { NO_LAMP } from '../lamps';
 import { positionNow, posLabel } from '../position';
 import type { ViewFactory } from '../router';
 import { go } from '../router';
@@ -154,7 +155,7 @@ export const itemView: ViewFactory = ([idStr], query) => {
     const open = sortShows(data.shows.filter((s) => s.end_date >= today && !taken.has(s.id) && canActShow(s.id)), today);
     if (!open.length) { void alertBox('Aucun spectacle disponible : il faut être assigné à un spectacle à venir ou en cours.'); return; }
     const par = /^PAR/i.test(describe(data, item).type?.name ?? '');
-    const lamps = data.lamps.filter((l) => /^CP\d+/i.test(l.name));
+    const lamps = data.lamps.filter((l) => /^CP\d+/i.test(l.name) || l.id === NO_LAMP);
     const v = await openForm('Assigner à un spectacle', [
       { name: 'show', label: 'Spectacle', type: 'select', options: open.map((s) => [s.id, `${s.name} (${fmtDay(s.start_date)} → ${fmtDay(s.end_date)})`]), required: true },
       ...(par ? [{ name: 'lamp', label: 'Lampe requise', type: 'select' as const, required: true, options: lamps.map((l): [string, string] => [l.id, l.name]) }] : [])
