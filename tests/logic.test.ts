@@ -325,6 +325,9 @@ t('position : spectacle monté (interrupteur, en cours figé, démontage automat
   assert.equal(showMounted(sh({ mounted: false }), '2026-11-12'), true, 'en cours : figé monté');
   assert.equal(showMounted(sh({}), '2026-11-05'), false, 'avant : selon l\'interrupteur');
   assert.equal(showMounted(sh({ mounted: true, mounted_at: '2026-11-05T10:00:00' }), '2026-11-05'), true, 'forcé monté avant');
+  assert.equal(showMounted(sh({ mounted: false, mounted_at: '2026-11-15T10:00:00' }), '2026-11-15'), false, 'dernier jour forcé démonté');
+  assert.equal(showMounted(sh({ mounted: false, mounted_at: '2026-11-15T10:00:00' }), '2026-11-14'), true, 'la veille : toujours monté');
+  assert.equal(showMounted(sh({ mounted: false, mounted_at: '2026-11-02T10:00:00' }), '2026-11-15'), true, 'démonté posé bien avant : le dernier jour reste monté');
   assert.equal(showMounted(sh({ mounted: true, mounted_at: '2026-11-05T10:00:00' }), '2026-11-16'), false, 'le lendemain du dernier jour : démonté tout seul');
   assert.equal(showMounted(sh({ mounted: true, mounted_at: '2026-11-17T10:00:00' }), '2026-11-18'), true, 'forcé monté après : reste monté');
 });

@@ -15,11 +15,14 @@ export interface Pos { kind: 'show' | 'dessous' | 'stock3' | 'pret' | 'sav'; pos
 const dayOf = (iso: string): string => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 /** Un spectacle est-il monté ce jour-là ?
- *  - pendant l'exploitation : toujours monté (figé) ;
+ *  - pendant l'exploitation : toujours monté (figé), sauf le dernier jour où on peut le forcer démonté ;
  *  - avant : selon l'interrupteur ;
  *  - après le dernier jour : démonté automatiquement, sauf si l'interrupteur a été mis sur « monté » après cette date. */
 export function showMounted(show: Show, today: string): boolean {
-  if (today >= show.start_date && today <= show.end_date) return true;
+  if (today >= show.start_date && today <= show.end_date) {
+    // dernier jour : on peut le forcer « démonté » (c'est le jour où il se démonte) ; seul un « démonté » posé AUJOURD'HUI compte, sinon il reste monté
+    return !(today === show.end_date && !show.mounted && !!show.mounted_at && dayOf(show.mounted_at) === today);
+  }
   if (today < show.start_date) return !!show.mounted;
   return !!show.mounted && !!show.mounted_at && dayOf(show.mounted_at) > show.end_date;
 }

@@ -336,6 +336,9 @@ Sur l'écran de connexion, « Demander à s'inscrire » ouvre un formulaire (pr�
 - **Droits** : voir = tout le monde ; pastille et interrupteur = régisseur général et admin (vérifié en base).
 - Non repris : l'auto-répartition (`reallocate_all`) ignore les positions (les demandes n'en ont pas).
 
+## Dernier jour d'exploitation : démontage (v1.73.0)
+Pendant l'exploitation un spectacle est figé « monté », **sauf le dernier jour** : le régisseur général ou l'admin peut alors passer l'interrupteur sur OFF (« démonté », c'est le jour où il se démonte). Les projecteurs repassent à leur position de stock et la pastille d'étape disparaît ; on peut remettre ON. Seul un OFF posé le jour même compte (`src/position.ts`, `set_show_mounted` accepte le dernier jour).
+
 ## Étapes du spectacle, prépa figée, prêts contrôlés (v1.72.0)
 Workflow visé : **B en étude** (demandes) → **A monté** (patch, positions) → **B en prépa** (pré-affectation depuis A, liste de prépa, scans) → **B préparé** → démontage de A / montage de B.
 - **Étape** (`src/stage.ts`) : Étude (aucun projecteur affecté) / Prépa / Préparé (demandes complètes, plus rien à sortir du stock, aucun manque) / Monté (interrupteur ou exploitation). Pastille sur la fiche et dans la liste. Régisseur général et admin peuvent la forcer (bouton « Étape », `set_show_stage`, colonne `shows.stage_override`) ; « Monté » reste réglé par l'interrupteur.
@@ -483,6 +486,7 @@ Bouton bleu « Patch / Focus » dans l'en-tête d'une fiche de spectacle (`#/pat
 | `schema.sql` (v1.52.0) | fonction `report_fault_sav` | v1.52.0 |
 | `schema.sql` (v1.57.1) | fonction `immo_last_day`, règles de disponibilité (`item_conflict`, `item_blocked`, `reallocate_all`), `resolve_fault` referme le SAV | v1.57.1 |
 | `schema.sql` (v1.63.0) | table `game_scores`, fonctions `submit_score` et `delete_score` (jeu caché) | v1.63.0 |
+| `schema.sql` (v1.73.0) | `set_show_mounted` accepte le dernier jour d'exploitation | v1.73.0 |
 | `schema.sql` (v1.72.0) + fonction `push-notify` | `stage_override`, `show_prep_sheets`, `save_prep_sheet`, `set_show_stage`, `push_targets_prep`, `add_immo(… p_force)` ; action `prep` de la fonction | v1.72.0 |
 | `schema.sql` (v1.71.0) | nouvelles courbes de patch ; Off/On → NoDim, Autre → Lin. L | v1.71.0 |
 | `schema.sql` (v1.70.0) | lampe « Sans lampe », table `show_lamp_loans`, fonction `set_lamp_loan`, `set_lamp` accepte « Sans lampe » | v1.70.0 |

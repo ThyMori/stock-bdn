@@ -2209,7 +2209,7 @@ begin
   if not has_role('regisseur_general') then raise exception 'Seuls les régisseurs généraux et les administrateurs peuvent changer cet interrupteur' using errcode = '42501'; end if;
   select * into s from shows where id = p_show;
   if not found then raise exception 'Spectacle introuvable' using errcode = '22023'; end if;
-  if today between s.start_date and s.end_date then raise exception 'Spectacle en cours : il est toujours monté' using errcode = '22023'; end if;
+  if today >= s.start_date and today < s.end_date then raise exception 'Spectacle en cours : il est toujours monté (sauf le dernier jour)' using errcode = '22023'; end if;   -- v1.73.0 : le dernier jour, on peut le démonter
   update shows set mounted = v, mounted_at = now() where id = p_show;
   perform log_event('MONTAGE', format('« %s » noté %s', s.name, case when v then 'monté' else 'démonté' end));
 end $$;

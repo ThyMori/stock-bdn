@@ -18,7 +18,7 @@ export const STAGES: Record<Stage, { label: string; cls: string; hint: string }>
  *  aucun projecteur affecté = étude ; tout couvert (demandes complètes, plus rien à sortir du stock) = préparé ; sinon prépa. */
 export function showStage(data: Data, show: Show, today: string): Stage | null {
   if (showMounted(show, today)) return 'monte';
-  if (show.end_date < today) return null;
+  if (show.end_date <= today) return null;                                   // terminé, ou dernier jour forcé « démonté » : plus d'étape
   if (show.stage_override === 'prepa' || show.stage_override === 'prepare') return show.stage_override;
   if (!data.showItems.some((r) => r.show_id === show.id)) return 'etude';
   const { demands, needs } = computeNeeds(data, show);
