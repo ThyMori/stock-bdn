@@ -2,7 +2,7 @@ import QrScanner from 'qr-scanner';
 import { startScan } from '../ui/torch';
 import type { ViewFactory } from '../router';
 import { go } from '../router';
-import { can, canActShow, rpcCall, setLamp, state, view } from '../store';
+import { can, canActShow, pull, rpcCall, setLamp, state, view } from '../store';
 import { supabase } from '../supabase';
 import { fullName, gelCss, showColor, SHOW_COLORS } from '../types';
 import { gelColorOf, splitGelRefs } from '../gels';
@@ -568,6 +568,7 @@ export const showView: ViewFactory = ([id]) => {
         }
         else if (act === 'prep') {
           try {
+            if (navigator.onLine) { try { await pull(); } catch { /* hors ligne ou serveur lent : on garde la copie de l'appareil */ } }   // données fraîches avant d'éditer le PDF
             const { buildPrepPdf } = await import('../prepPdf');
             const { blob, filename } = await buildPrepPdf(view(), id);
             if (canActShow(id)) void rpcCall('save_prep_sheet', { p_show: id, p_content: prepSnapshot(view(), id) });   // on mémorise la feuille éditée (remet l'alerte « prépa modifiée » à zéro) ; au mieux, le PDF part quand même
@@ -585,6 +586,7 @@ export const showView: ViewFactory = ([id]) => {
               options: others.map((s): [string, string] => [s.id, `${s.name} (${fmtDay(s.start_date)} - ${fmtDay(s.end_date)})`]) }], { submit: 'Générer le rapport' });
           if (!f) return;
           try {
+            if (navigator.onLine) { try { await pull(); } catch { /* copie de l'appareil */ } }   // données fraîches (positions saisies sur un autre appareil)
             const { buildTeardownPdf } = await import('../teardown');
             const { blob, filename } = await buildTeardownPdf(view(), id, f.next);
             await deliverPdf(blob, filename, 'Rapport de démontage prêt');

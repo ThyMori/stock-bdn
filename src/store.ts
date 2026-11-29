@@ -87,7 +87,30 @@ export async function pull() {
       try { await supabase.rpc('activate_scheduled_sav'); } catch { /* hors ligne : tant pis */ }
     }
   }
-  const q = (t: string) => supabase.from(t).select('*');
+  // Lecture d'une table PAR PAGES de 1000 lignes (limite du serveur : sans cela, au-delà de 1000 lignes la fin de la table est coupée en silence,
+  // ex. les lignes de patch du spectacle le plus récent). Chaque page est triée par le tri demandé puis par la clé de la table (ordre stable d'une page à l'autre).
+  const KEYS: Record<string, string[]> = { show_items: ['show_id', 'item_id'], show_regisseurs: ['show_id', 'user_id'], show_prep_sheets: ['show_id'] };
+  const q = (t: string) => {
+    let sort: { col: string; opts?: { ascending?: boolean } } | null = null;   // tri demandé par l'appelant
+    const run = async () => {
+      const rows: unknown[] = [];
+      for (let from = 0; ; from += 1000) {
+        let b = supabase.from(t).select('*');
+        if (sort) b = b.order(sort.col, sort.opts);
+        for (const k of KEYS[t] ?? ['id']) b = b.order(k);
+        const { data, error } = await b.range(from, from + 999);
+        if (error) return { data: null, error };
+        rows.push(...(data ?? []));
+        if (!data || data.length < 1000) break;                                  // dernière page
+      }
+      return { data: rows as never[], error: null };   // typé par l'appelant (comme avant)
+    };
+    const api = {
+      order(col: string, opts?: { ascending?: boolean }) { sort = { col, opts }; return api; },
+      then: <A, B>(ok: (v: Awaited<ReturnType<typeof run>>) => A, ko?: (e: unknown) => B) => run().then(ok, ko)
+    };
+    return api;
+  };
   const [fam, typ, soc, fs, lamps, models, items, faults, flog, imm, shw, shi, shr, shp, sgl, sdm, sex, ssb, sdg, ptl, sds, srm, sll, spp] = await Promise.all([
     q('families').order('name'), q('item_types').order('name'), q('sockets').order('name'),
     q('filter_sizes').order('label'), q('lamps').order('name'), q('models').order('name'),
