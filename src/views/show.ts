@@ -11,6 +11,8 @@ import { isKeeping } from '../keepFault';
 import { NO_LAMP } from '../lamps';
 import { loanMismatch, loanRows } from '../lampLoans';
 import { removalBanners } from '../removals';
+import { STAGES, showStage } from '../stage';
+import { prepAlerts, prepSnapshot } from '../prepSheet';
 import { alertText, blockedReason, externalLabel, showAlerts } from '../alerts';
 import { similarNames } from '../patchSuggest';
 import { toast } from '../ui/toast';
@@ -144,7 +146,8 @@ export const showView: ViewFactory = ([id]) => {
     const alertCard = myAlert && show.end_date >= today ? `<div class="alert-card" role="alert">⚠ ALERTE MATÉRIEL : ${esc(alertText(myAlert))}<br>À réparer, louer ou emprunter.
       <ul>${myAlert.missing.map((m) => `<li>manque ${m.n} × ${esc(m.label)}</li>`).join('')}${myAlert.problems.map((p) => `<li>n° ${p.item} : ${esc(p.why)}</li>`).join('')}</ul></div>` : '';
     const rmBanners = removalBanners(d, id, todayStr());   // projecteurs retirés / indisponibles sur un spectacle à venir
-    const rmCard = rmBanners.map((b) => `<div class="alert-card${b.strong ? ' strong' : ''}" role="alert">${b.strong ? '⚠ SPECTACLE QUI ÉTAIT COMPLET · ' : '⚠ '}${esc(b.text)}</div>`).join('');
+    const prepCard = prepAlerts(d, todayStr()).filter((a) => a.showId === id).map((a) => `<div class="alert-card strong" role="alert">⚠ LA PRÉPA A CHANGÉ depuis l'édition de la feuille (${esc(fmtDateTime(a.takenAt))}) : ${a.lines.map(esc).join(' · ')}. Édite à nouveau la feuille de prépa pour remettre l'alerte à zéro.</div>`).join('');
+    const rmCard = prepCard + rmBanners.map((b) => `<div class="alert-card${b.strong ? ' strong' : ''}" role="alert">${b.strong ? '⚠ SPECTACLE QUI ÉTAIT COMPLET · ' : '⚠ '}${esc(b.text)}</div>`).join('');
     const missingTotal = demands.reduce((n, r) => n + r.x.missing, 0);
     const demandCard = `<div class="card sec sec-dem"><div class="row wrap"><button class="fold grow" data-act="dem-fold" aria-expanded="${!demFolded}" aria-label="${demFolded ? 'Déplier' : 'Replier'} le matériel demandé"><span aria-hidden="true">${demFolded ? '▸' : '▾'}</span> <h2>Matériel demandé (${demands.reduce((n, r) => n + r.x.qty, 0)})</h2></button><span class="tag auto">objectif</span>${demFolded && demands.length ? (() => {   // replié : affectés / demandés ; en vert avec ✓ quand tout est couvert
       const want = demands.reduce((n, r) => n + r.x.qty, 0), got = demands.reduce((n, r) => n + Math.min(r.x.qty, own(r.x) + extQty(r.x.id) + subQty(r.x.id)), 0), full = got >= want;
@@ -193,7 +196,7 @@ export const showView: ViewFactory = ([id]) => {
 
     const listTop = root.querySelector('.pick-list')?.scrollTop ?? 0, pageTop = window.scrollY, focusId = (document.activeElement as HTMLElement | null)?.dataset?.v;
     el.innerHTML = `<div class="card stack" style="border-left:10px solid ${showColor(show)}"><button class="fold" data-act="head-fold" aria-expanded="${!headFolded}" aria-label="${headFolded ? 'Déplier' : 'Replier'} l'en-tête du spectacle"><span aria-hidden="true">${headFolded ? '▸' : '▾'}</span> <h1>${esc(show.name)}</h1></button>
-        <div class="sub">du ${fmtDay(show.start_date)} au ${fmtDay(show.end_date)}${show.start_date <= today && show.end_date >= today ? ' · <span class="tag run">en cours</span>' : show.end_date < today ? ' · terminé' : ''}</div>
+        <div class="sub">du ${fmtDay(show.start_date)} au ${fmtDay(show.end_date)}${show.start_date <= today && show.end_date >= today ? ' · <span class="tag run">en cours</span>' : show.end_date < today ? ' · terminé' : ''}${(() => { const st = showStage(d, show, today); return st ? ` · <span class="tag ${st === 'monte' ? 'stage-monte' : STAGES[st].cls}" title="${esc(STAGES[st].hint)}">${STAGES[st].label}${show.stage_override && st === show.stage_override ? ' (forcé)' : ''}</span>${can('regisseur_general') && st !== 'monte' ? ' <button class="btn" data-act="stage" aria-label="Changer l\'étape du spectacle">Étape</button>' : ''}` : ''; })()}</div>
         ${headFolded ? '' : `${show.note ? `<div>${esc(show.note)}</div>` : ''}
         ${(() => {                                                // interrupteur monté / démonté
           const mounted = showMounted(show, today), running = show.start_date <= today && show.end_date >= today, canMount = can('regisseur_general') && !running;
@@ -440,6 +443,14 @@ export const showView: ViewFactory = ([id]) => {
           const r = await rpcCall('delete_substitution', { p_id: v });
           if (r.error) err(r.error);
         }
+        else if (act === 'stage') {   // forcer l'étape (régisseur général / admin)
+          const cur = view().shows.find((x) => x.id === id);
+          const f = await openForm('Étape du spectacle', [{ name: 'st', label: 'Étape', type: 'select', value: cur?.stage_override ?? '', hint: 'Automatique : l\'appli la déduit des affectations. « Monté » se règle avec l\'interrupteur.',
+            options: [['', 'Automatique'], ['prepa', 'Forcer « Prépa »'], ['prepare', 'Forcer « Préparé »']] }], { submit: 'Enregistrer' });
+          if (!f) return;
+          const r = await rpcCall('set_show_stage', { p_show: id, p_stage: f.st });
+          if (r.error) err(r.error); else err('');
+        }
         else if (act === 'loan-add') {   // lampes apportées par un tiers
           const f = await openForm('Lampes prêtées', [
             { name: 'lamp', label: 'Lampe', type: 'select', required: true, options: lampOptions().filter((l) => l.id !== NO_LAMP).map((l): [string, string] => [l.id, l.name]) },
@@ -559,6 +570,7 @@ export const showView: ViewFactory = ([id]) => {
           try {
             const { buildPrepPdf } = await import('../prepPdf');
             const { blob, filename } = await buildPrepPdf(view(), id);
+            if (canActShow(id)) void rpcCall('save_prep_sheet', { p_show: id, p_content: prepSnapshot(view(), id) });   // on mémorise la feuille éditée (remet l'alerte « prépa modifiée » à zéro) ; au mieux, le PDF part quand même
             await deliverPdf(blob, filename, 'Liste de prépa prête');
           } catch (e) { err('Impossible de générer le PDF : ' + String(e)); }
         }

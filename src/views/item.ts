@@ -127,9 +127,16 @@ export const itemView: ViewFactory = ([idStr], query) => {
       { name: 'closed', label: 'Fin réelle (retour / réparation terminée)', type: 'date', value: cur?.closed_date ?? '', hint: 'Pour corriger une date passée ; pour clôturer normalement, change l\'état du projecteur.' }],
       { validate: (x) => (x.end && x.end < x.start) || (x.closed && x.closed < x.start) ? 'Une date de fin précède la date de début.' : null });
     if (!v) return;
-    const err = cur
+    const newId = uuid();   // même identifiant si on repasse outre l'avertissement (pas de doublon)
+    const add = (force: boolean) => immoCall('add_immo', { p_id: newId, p_item: id, p_kind: v.kind, p_who: v.who || null, p_note: v.note || null, p_start: v.start, p_end: v.end || null, p_closed: v.closed || null, p_force: force });
+    let err = cur
       ? await immoCall('edit_immo', { p_id: cur.id, p_who: v.who || null, p_note: v.note || null, p_start: v.start, p_end: v.end || null, p_closed: v.closed || null })
-      : await immoCall('add_immo', { p_id: uuid(), p_item: id, p_kind: v.kind, p_who: v.who || null, p_note: v.note || null, p_start: v.start, p_end: v.end || null, p_closed: v.closed || null });
+      : await add(false);
+    if (err && err.includes('MANQUE|')) {   // ce prêt créerait un manque sur un spectacle à venir : avertissement fort, on peut passer outre
+      const detail = err.slice(err.indexOf('MANQUE|') + 7);
+      if (await confirmBox(`⚠ Ce prêt crée un manque de matériel : ${detail}.\n\nLe projecteur sera retiré de ces spectacles et leurs régisseurs seront prévenus.`, { ok: 'Prêter quand même', cancel: 'Annuler', danger: true })) err = await add(true);
+      else { paint(root); return; }
+    }
     if (err) void alertBox('Impossible : ' + err);
     paint(root);
   }

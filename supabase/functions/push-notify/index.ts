@@ -1,6 +1,7 @@
 // Edge Function « push-notify » : envoie les notifications push (Web Push) du mur.
 //
 //   { action: "post", post_id }   -> prévient les personnes concernées par un message du mur (appelé par l'appli juste après la publication)
+//   { action: "prep", show_id, hash, detail } -> la feuille de prépa d'un spectacle ne correspond plus à la réalité : prévient les régisseurs généraux et les régisseurs du spectacle (une fois par écart)
 //   { action: "removals" }       -> prévient les personnes concernées des projecteurs retirés d'un spectacle à venir (panne / SAV) ; chaque retrait n'est notifié qu'une fois
 //   { action: "test" }            -> envoie une notification d'essai aux appareils de l'appelant
 //   { action: "signup", first_name, last_name, email, message }
@@ -65,6 +66,11 @@ export function buildRemovalPayload(t: RemovalTarget, removalId: string): Payloa
     ? `N° ${t.item_id} (${model}) : ${t.reason}. Déjà patché, il reste dans le spectacle : à toi de décider.`
     : `N° ${t.item_id} (${model}) retiré : ${t.reason}. Il manque 1 × ${model} à affecter.`;
   return { title: `${t.was_complete ? '⚠ Spectacle complet · ' : '⚠ '}${show}`, body, url: `#/show/${t.show_id}`, tag: 'removal-' + removalId };
+}
+
+/** Notification « la feuille de prépa d'un spectacle ne correspond plus à la réalité ». */
+export function buildPrepPayload(showName: string, showId: string, detail: string): Payload {
+  return { title: `⚠ Prépa modifiée · ${showName || 'Spectacle'}`, body: (detail || 'La prépa a changé depuis l’édition de la feuille.').slice(0, 180), url: `#/show/${showId}`, tag: 'prep-' + showId };
 }
 
 /** Demande d'inscription : enregistrement en base, puis notification push à tous les administrateurs actifs (au mieux). */
@@ -176,6 +182,21 @@ export async function handle(req: Request, env: Env, createClient: (url: string,
       sent += r.sent; failed += r.failed;
     }
     return json(200, { ok: true, removals: (claimed ?? []).length, devices, sent, failed });
+  }
+
+  if (body.action === 'prep') {
+    // alerte « prépa modifiée » : réservation atomique de l'écart (empreinte) puis envoi aux régisseurs généraux, admins et régisseurs du spectacle
+    const id = typeof body.show_id === 'string' ? body.show_id : '', hash = typeof body.hash === 'string' ? body.hash : '';
+    if (!/^[0-9a-f-]{36}$/.test(id) || !/^[0-9a-f]{1,16}$/.test(hash)) return json(400, { error: 'Demande invalide' });
+    const detail = typeof body.detail === 'string' ? body.detail.slice(0, 300) : '';
+    const { data: claimed } = await admin.from('show_prep_sheets').update({ alert_hash: hash, alert_detail: detail, alert_sent_at: new Date().toISOString() })
+      .eq('show_id', id).or(`alert_hash.is.null,alert_hash.neq.${hash}`).select('show_id');
+    if (!claimed?.length) return json(200, { ok: true, sent: 0, already: true });
+    const { data: targets, error } = await admin.rpc('push_targets_prep', { p_show: id });
+    if (error) return json(500, { error: error.message });
+    const list = (targets ?? []) as { endpoint: string; p256dh: string; auth_key: string; show_name: string }[];
+    const r = await deliver(list.map((t) => ({ sub: { endpoint: t.endpoint, keys: { p256dh: t.p256dh, auth: t.auth_key } }, payload: buildPrepPayload(t.show_name, id, detail) })));
+    return json(200, { ok: true, devices: list.length, ...r });
   }
 
   return json(400, { error: 'Action inconnue' });

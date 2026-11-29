@@ -273,18 +273,30 @@ end $$;
 
 -- Agenda : ajout / correction / suppression manuelle d'une période (planifier un prêt futur, corriger une date…).
 -- Ne change pas l'état courant du projecteur.
-create or replace function add_immo(p_id uuid, p_item int, p_kind text, p_who text, p_note text, p_start date, p_end date, p_closed date)
+-- v1.72.0 : un PRÊT ne doit pas créer de manque sur un spectacle à venir, sauf si on passe outre (p_force). L'ancienne signature disparaît (sinon appel ambigu).
+drop function if exists add_immo(uuid,int,text,text,text,date,date,date);
+create or replace function add_immo(p_id uuid, p_item int, p_kind text, p_who text, p_note text, p_start date, p_end date, p_closed date, p_force boolean default false)
 returns void language plpgsql security definer set search_path = public as $$
-declare lbl text; n int;
+declare lbl text; n int; before jsonb; msg text;
 begin
   if not has_role('regisseur_general') then raise exception 'Droits insuffisants' using errcode = '42501'; end if;
+  select coalesce(jsonb_object_agg(show_id, m), '{}'::jsonb) into before from (select show_id, sum(missing)::int m from show_demands group by show_id) t;   -- manques AVANT le prêt
   select coalesce(nullif(trim(first_name || ' ' || last_name), ''), email) into lbl from profiles where id = auth.uid();
   insert into immos (id, item_id, kind, who, note, start_date, end_date, closed_date, created_by, created_by_label)
   values (p_id, p_item, p_kind, nullif(trim(p_who), ''), nullif(trim(p_note), ''), p_start, p_end, p_closed, auth.uid(), lbl)
   on conflict (id) do nothing;
   get diagnostics n = row_count;
+  if n > 0 and p_kind = 'pret' then
+    -- le trigger de l'insertion a déjà recalculé les manques : on compare, spectacle par spectacle (à venir ou en cours)
+    select string_agg(format('« %s » : %s en moins', sh.name, a.m - coalesce((before ->> a.show_id::text)::int, 0)), ' ; ' order by sh.start_date) into msg
+      from (select show_id, sum(missing)::int m from show_demands group by show_id) a join shows sh on sh.id = a.show_id
+     where sh.end_date >= current_date and a.m > coalesce((before ->> a.show_id::text)::int, 0);
+    if msg is not null and not p_force then raise exception 'MANQUE|%', msg using errcode = 'P0001'; end if;   -- annule tout l'insert
+  end if;
   if n > 0 then perform log_event('AGENDA', format('#%s : %s ajouté du %s%s%s', p_item, case p_kind when 'pret' then 'prêt' else 'SAV' end,
-      to_char(p_start, 'DD/MM/YYYY'), coalesce(' au ' || to_char(coalesce(p_closed, p_end), 'DD/MM/YYYY'), ''), coalesce(' — ' || nullif(trim(p_who), ''), ''))); end if;
+      to_char(p_start, 'DD/MM/YYYY'), coalesce(' au ' || to_char(coalesce(p_closed, p_end), 'DD/MM/YYYY'), ''), coalesce(' — ' || nullif(trim(p_who), ''), '')));
+    if msg is not null then perform log_event('AGENDA', format('#%s : prêt FORCÉ malgré un manque : %s', p_item, msg)); end if;
+  end if;
 end $$;
 
 create or replace function edit_immo(p_id uuid, p_who text, p_note text, p_start date, p_end date, p_closed date)
@@ -955,7 +967,7 @@ create policy item_events_select on item_events for select using (has_role('tech
 
 -- droits d'exécution des fonctions
 revoke all on function apply_status(uuid,int,item_status,text,timestamptz,text,date,date) from public;
-revoke all on function add_immo(uuid,int,text,text,text,date,date,date) from public;
+revoke all on function add_immo(uuid,int,text,text,text,date,date,date,boolean) from public;
 revoke all on function edit_immo(uuid,text,text,date,date,date) from public;
 revoke all on function delete_immo(uuid) from public;
 revoke all on function item_conflict(int,uuid,date,date) from public;
@@ -981,7 +993,7 @@ revoke all on function unassign_regisseur(uuid,uuid) from public;
 revoke all on function report_fault(uuid,int,text,timestamptz) from public;
 revoke all on function resolve_fault(uuid,uuid,text,timestamptz) from public;
 grant execute on function apply_status(uuid,int,item_status,text,timestamptz,text,date,date) to authenticated;
-grant execute on function add_immo(uuid,int,text,text,text,date,date,date) to authenticated;
+grant execute on function add_immo(uuid,int,text,text,text,date,date,date,boolean) to authenticated;
 grant execute on function edit_immo(uuid,text,text,date,date,date) to authenticated;
 grant execute on function delete_immo(uuid) to authenticated;
 grant execute on function create_show(uuid,text,date,date,text,text) to authenticated;
@@ -2315,6 +2327,76 @@ grant execute on function set_lamp_loan(uuid, text, int, text) to authenticated;
 -- Anciennes valeurs : « onoff » devient « nodim », « autre » devient la courbe de base « lineaire » (rejouable : sans effet la 2e fois).
 update patch_lines set curve = '{nodim}'::text[] where curve = '{onoff}'::text[];
 update patch_lines set curve = '{lineaire}'::text[] where curve = '{autre}'::text[];
+
+-- ---------- v1.72.0 : étape du spectacle, feuille de prépa « figée » et alerte si la prépa change ----------
+-- A. Étape : calculée par l'appli (étude / prépa / préparé / monté) ; un régisseur général peut la forcer (prepa / prepare). Vide = automatique.
+alter table shows add column if not exists stage_override text check (stage_override in ('prepa', 'prepare'));
+
+create or replace function set_show_stage(p_show uuid, p_stage text) returns void
+language plpgsql security definer set search_path = public as $$
+declare nm text;
+begin
+  if not has_role('regisseur_general') then raise exception 'Droits insuffisants : réservé aux régisseurs généraux et aux admins' using errcode = '42501'; end if;
+  if coalesce(p_stage, '') not in ('', 'prepa', 'prepare') then raise exception 'Étape inconnue' using errcode = '22023'; end if;
+  update shows set stage_override = nullif(p_stage, '') where id = p_show returning name into nm;
+  if not found then raise exception 'Spectacle introuvable' using errcode = '22023'; end if;
+  perform log_event('SPECTACLE', format('« %s » : étape %s', nm, case coalesce(p_stage, '') when 'prepa' then 'forcée sur « Prépa »' when 'prepare' then 'forcée sur « Préparé »' else 'remise en automatique' end));
+end $$;
+revoke all on function set_show_stage(uuid, text) from public, anon;
+grant execute on function set_show_stage(uuid, text) to authenticated;
+
+-- B. Contenu de la feuille de prépa au moment de son édition (projecteurs, lampes, demandes) + dernière alerte envoyée.
+create table if not exists show_prep_sheets (
+  show_id      uuid primary key references shows(id) on delete cascade,
+  taken_at     timestamptz not null default now(),
+  taken_by     text not null default '',
+  content      jsonb not null default '{}'::jsonb,
+  alert_hash   text,                       -- empreinte du dernier écart notifié (une seule notification par écart)
+  alert_detail text,
+  alert_sent_at timestamptz
+);
+alter table show_prep_sheets enable row level security;
+drop policy if exists show_prep_sheets_select on show_prep_sheets;
+create policy show_prep_sheets_select on show_prep_sheets for select using (has_role('technicien'));
+revoke insert, update, delete on show_prep_sheets from authenticated, anon;
+grant select on show_prep_sheets to authenticated;
+
+-- Mémorise la feuille qu'on vient d'éditer (remet l'alerte à zéro). Même droit que le matériel du spectacle : il faut pouvoir agir dessus.
+create or replace function save_prep_sheet(p_show uuid, p_content jsonb) returns void
+language plpgsql security definer set search_path = public as $$
+declare nm text; lbl text;
+begin
+  if not can_act_show(p_show) then raise exception 'Droits insuffisants : tu n''es pas assigné à ce spectacle' using errcode = '42501'; end if;
+  select name into nm from shows where id = p_show;
+  if not found then raise exception 'Spectacle introuvable' using errcode = '22023'; end if;
+  select coalesce(nullif(trim(first_name || ' ' || last_name), ''), email) into lbl from profiles where id = auth.uid();
+  insert into show_prep_sheets (show_id, taken_at, taken_by, content) values (p_show, now(), coalesce(lbl, ''), coalesce(p_content, '{}'::jsonb))
+    on conflict (show_id) do update set taken_at = now(), taken_by = excluded.taken_by, content = excluded.content, alert_hash = null, alert_detail = null, alert_sent_at = null;
+  perform log_event('SPECTACLE', format('« %s » : feuille de prépa éditée', nm));
+end $$;
+revoke all on function save_prep_sheet(uuid, jsonb) from public, anon;
+grant execute on function save_prep_sheet(uuid, jsonb) to authenticated;
+
+-- Destinataires de l'alerte « prépa modifiée » : régisseurs généraux et admins actifs + régisseurs affectés au spectacle (leurs appareils abonnés).
+create or replace function push_targets_prep(p_show uuid)
+returns table(user_id uuid, endpoint text, p256dh text, auth_key text, show_id uuid, show_name text)
+language sql stable security definer set search_path = public as $$
+  with src as (
+    select pr.id as uid from profiles pr where pr.active and pr.role in ('regisseur_general', 'admin')
+    union select sr.user_id from show_regisseurs sr where sr.show_id = p_show
+  )
+  select s.user_id, s.endpoint, s.p256dh, s.auth_key, p_show, sh.name
+    from src join profiles pr on pr.id = src.uid and pr.active
+    join push_subscriptions s on s.user_id = pr.id
+    left join shows sh on sh.id = p_show;
+$$;
+revoke all on function push_targets_prep(uuid) from public, anon, authenticated;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    grant execute on function push_targets_prep(uuid) to service_role;
+    grant select, update on show_prep_sheets to service_role;
+  end if;
+end $$;
 
 -- v1.68.5 : rattrapage — spectacles EN COURS : la lampe affichée sur la feuille de patch est la lampe réellement montée (changements de lampe faits avant la v1.68.3)
 update show_items si set lamp_id = i.lamp_id

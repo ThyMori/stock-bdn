@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { buildPayload, buildRemovalPayload, handle, plainText, type RemovalTarget, type Target } from '../supabase/functions/push-notify/index';
+import { buildPayload, buildPrepPayload, buildRemovalPayload, handle, plainText, type RemovalTarget, type Target } from '../supabase/functions/push-notify/index';
 
 const T = (o: Partial<Target> = {}): Target => ({ user_id: 'U', endpoint: 'https://p/1', p256dh: 'k', auth_key: 'a', mentioned: false, everyone: false, kind: 'show', show_id: 'S1', show_name: 'Pasolini', author_label: 'Marie D', body: 'Bonjour', ...o });
 
@@ -132,3 +132,8 @@ assert.match(buildRemovalPayload(RT({ kept: true }), 'R').body, /Déjà patché/
 { const r = await run(fake(), { action: 'removals' }, { token: '' }); assert.equal(r.status, 401); }
 { const r = await run(fake({ callerActive: false }), { action: 'removals' }); assert.equal(r.status, 403); }
 console.log('push-notify removals OK');
+
+// alerte « prépa modifiée » : texte de la notification
+assert.deepEqual(buildPrepPayload('Pasolini', 'S1', 'N° 12 (PAR64) indisponible : en panne'), { title: '⚠ Prépa modifiée · Pasolini', body: 'N° 12 (PAR64) indisponible : en panne', url: '#/show/S1', tag: 'prep-S1' });
+assert.equal(buildPrepPayload('', 'S1', '').title, '⚠ Prépa modifiée · Spectacle');
+assert.equal(buildPrepPayload('X', 'S1', 'a'.repeat(500)).body.length, 180);

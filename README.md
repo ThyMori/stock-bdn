@@ -336,6 +336,14 @@ Sur l'écran de connexion, « Demander à s'inscrire » ouvre un formulaire (pr�
 - **Droits** : voir = tout le monde ; pastille et interrupteur = régisseur général et admin (vérifié en base).
 - Non repris : l'auto-répartition (`reallocate_all`) ignore les positions (les demandes n'en ont pas).
 
+## Étapes du spectacle, prépa figée, prêts contrôlés (v1.72.0)
+Workflow visé : **B en étude** (demandes) → **A monté** (patch, positions) → **B en prépa** (pré-affectation depuis A, liste de prépa, scans) → **B préparé** → démontage de A / montage de B.
+- **Étape** (`src/stage.ts`) : Étude (aucun projecteur affecté) / Prépa / Préparé (demandes complètes, plus rien à sortir du stock, aucun manque) / Monté (interrupteur ou exploitation). Pastille sur la fiche et dans la liste. Régisseur général et admin peuvent la forcer (bouton « Étape », `set_show_stage`, colonne `shows.stage_override`) ; « Monté » reste réglé par l'interrupteur.
+- **Feuille de prépa figée** (`src/prepSheet.ts`, table `show_prep_sheets`, `save_prep_sheet`) : à chaque génération du PDF de prépa par une personne pouvant agir sur le spectacle, l'appli mémorise les projecteurs repris d'un spectacle monté (avec leur lampe) et les demandes. Écarts surveillés : projecteur retiré / indisponible, lampe changée, demande modifiée. Bandeau rouge sur la fiche ; notification push (action `prep` de `push-notify`) aux régisseurs généraux, admins et régisseurs du spectacle, une seule fois par écart. Une nouvelle édition remet l'alerte à zéro. Les projecteurs sortis du stock et scannés pendant la prépa ne déclenchent rien.
+- **Prêt sortant** : `add_immo` (nouveau paramètre `p_force`) refuse un prêt qui crée un manque sur un spectacle à venir ou en cours (message `MANQUE|…`, rien n'est enregistré) ; l'appli affiche un avertissement fort avec « Prêter quand même » (écrit dans le journal). Les SAV ne sont jamais refusés ; la modification d'une période (`edit_immo`) n'est pas contrôlée.
+- **Rapport de démontage / remontage** : déjà complet (stockage dessous / 3e, à garder, à déplacer avec ancienne et nouvelle position, à monter avec provenance) : inchangé.
+- Droits : étape forcée = régisseur général / admin ; feuille figée = qui peut agir sur le spectacle ; prêts = régisseur général / admin (déjà le cas).
+
 ## Nouvelles courbes de la feuille de patch (v1.71.0)
 Choix : **Lin. L** (courbe de base), Halog, Linea, Park, NoDim, Pilot, Fluor, DIRECT. Les anciennes lignes sont converties : « Off/On » devient NoDim, « Autre » devient Lin. L. Les clés techniques restent `lineaire` (= Lin. L), `halog`, `linea`, `park`, `nodim`, `pilot`, `fluor`, `direct`.
 
@@ -475,6 +483,7 @@ Bouton bleu « Patch / Focus » dans l'en-tête d'une fiche de spectacle (`#/pat
 | `schema.sql` (v1.52.0) | fonction `report_fault_sav` | v1.52.0 |
 | `schema.sql` (v1.57.1) | fonction `immo_last_day`, règles de disponibilité (`item_conflict`, `item_blocked`, `reallocate_all`), `resolve_fault` referme le SAV | v1.57.1 |
 | `schema.sql` (v1.63.0) | table `game_scores`, fonctions `submit_score` et `delete_score` (jeu caché) | v1.63.0 |
+| `schema.sql` (v1.72.0) + fonction `push-notify` | `stage_override`, `show_prep_sheets`, `save_prep_sheet`, `set_show_stage`, `push_targets_prep`, `add_immo(… p_force)` ; action `prep` de la fonction | v1.72.0 |
 | `schema.sql` (v1.71.0) | nouvelles courbes de patch ; Off/On → NoDim, Autre → Lin. L | v1.71.0 |
 | `schema.sql` (v1.70.0) | lampe « Sans lampe », table `show_lamp_loans`, fonction `set_lamp_loan`, `set_lamp` accepte « Sans lampe » | v1.70.0 |
 | `schema.sql` (v1.68.3) | `set_lamp` répercute le changement de lampe sur les spectacles en cours (feuille de patch) | v1.68.3 |

@@ -6,6 +6,7 @@ import type { CalMode } from './calendar';
 import { esc, isShowOver, sortShows, todayStr, uuid } from '../logic';
 import { openForm } from '../ui/dialog';
 import { fmtDay } from './agenda';
+import { STAGES, showStage } from '../stage';
 import { showColor } from '../types';
 import { calendarExternals, showAlerts } from '../alerts';
 
@@ -52,7 +53,7 @@ function paint(root: HTMLElement) {
   // une seule liste : à venir / en cours (ordre chronologique), puis terminés grisés et rayés (le plus ancien en dernier)
   const row = (s: (typeof shows)[number]) => `<a class="item${isShowOver(s, today) ? ' over' : ''}" href="#/show/${s.id}"><i class="dotc" style="background:${showColor(s)}"></i><div class="grow"><div class="t">${esc(s.name)}</div>
     <div class="s">du ${fmtDay(s.start_date)} au ${fmtDay(s.end_date)} · ${n(s.id)} projecteur${n(s.id) > 1 ? 's' : ''}${showPosts.filter((p) => p.show_id === s.id).length ? ` · ${showPosts.filter((p) => p.show_id === s.id).length} message${showPosts.filter((p) => p.show_id === s.id).length > 1 ? 's' : ''}` : ''}</div></div>
-    ${alerted.has(s.id) ? '<span class="tag late">⚠ matériel manquant</span>' : ''}${s.start_date <= today && s.end_date >= today ? '<span class="tag run">en cours</span>' : ''}</a>`;
+    ${(() => { const st = showStage(view(), s, today); return st ? `<span class="tag ${st === 'monte' ? 'stage-monte' : STAGES[st].cls}">${STAGES[st].label}</span>` : ''; })()}${alerted.has(s.id) ? '<span class="tag late">⚠ matériel manquant</span>' : ''}${s.start_date <= today && s.end_date >= today ? '<span class="tag run">en cours</span>' : ''}</a>`;
   root.querySelector('#list')!.innerHTML = shows.length
     ? sortShows(shows, today).map(row).join('')
     : `<div class="empty">Aucun spectacle${can('regisseur_general') ? '' : ' (seuls les régisseurs généraux peuvent en créer)'}</div>`;

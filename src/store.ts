@@ -1,4 +1,4 @@
-import { notifyRemovals } from './push';
+import { notifyPrepChanges, notifyRemovals } from './push';
 import { friendlyError } from './netError';
 import { get, set, del } from 'idb-keyval';
 import type { Session } from '@supabase/supabase-js';
@@ -88,10 +88,10 @@ export async function pull() {
     }
   }
   const q = (t: string) => supabase.from(t).select('*');
-  const [fam, typ, soc, fs, lamps, models, items, faults, flog, imm, shw, shi, shr, shp, sgl, sdm, sex, ssb, sdg, ptl, sds, srm, sll] = await Promise.all([
+  const [fam, typ, soc, fs, lamps, models, items, faults, flog, imm, shw, shi, shr, shp, sgl, sdm, sex, ssb, sdg, ptl, sds, srm, sll, spp] = await Promise.all([
     q('families').order('name'), q('item_types').order('name'), q('sockets').order('name'),
     q('filter_sizes').order('label'), q('lamps').order('name'), q('models').order('name'),
-    q('items').order('id'), q('faults').order('reported_at', { ascending: false }), q('fault_log').order('at'), q('immos').order('start_date'), q('shows').order('start_date'), q('show_items'), q('show_regisseurs'), q('show_posts').order('created_at', { ascending: false }), q('show_gels'), q('show_demands'), q('show_externals'), q('show_substitutions'), q('show_demand_gels'), q('patch_lines'), q('show_demand_slots'), q('show_removals'), q('show_lamp_loans')
+    q('items').order('id'), q('faults').order('reported_at', { ascending: false }), q('fault_log').order('at'), q('immos').order('start_date'), q('shows').order('start_date'), q('show_items'), q('show_regisseurs'), q('show_posts').order('created_at', { ascending: false }), q('show_gels'), q('show_demands'), q('show_externals'), q('show_substitutions'), q('show_demand_gels'), q('patch_lines'), q('show_demand_slots'), q('show_removals'), q('show_lamp_loans'), q('show_prep_sheets')
   ]);
   for (const r of [fam, typ, soc, fs, lamps, models, items, faults, flog]) if (r.error) throw r.error;
   // agenda : si la table n'existe pas encore (base pas à jour), l'appli reste utilisable sans lui
@@ -111,10 +111,12 @@ export async function pull() {
     patchLines: (ptl.error ? [] : ptl.data) as Data['patchLines'],
     showDemandSlots: (sds.error ? [] : sds.data) as Data['showDemandSlots'],   // table absente (base pas à jour) : liste vide
     showRemovals: (srm.error ? [] : srm.data) as Data['showRemovals'],         // table absente (base pas à jour) : aucune alerte
+    showPrepSheets: (spp.error ? [] : spp.data) as Data['showPrepSheets'],      // table absente (base pas à jour) : aucune alerte de prépa
     showLampLoans: (sll.error ? [] : sll.data) as Data['showLampLoans']        // table absente (base pas à jour) : aucune lampe prêtée
   };
   state.lastPull = new Date().toISOString();
   await persist();
+  void notifyPrepChanges(state.data);   // la feuille de prépa d'un spectacle ne correspond plus à la réalité : on prévient (une seule fois par écart)
   void notifyRemovals(state.data.showRemovals);   // un projecteur vient d'être retiré d'un spectacle : on prévient (une seule fois, côté serveur)
 }
 

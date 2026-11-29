@@ -683,3 +683,4 @@ table.patch tr.picked td { background: color-mix(in srgb, var(--ink) 12%, var(--
 /* Bande tactile sous le terrain : même largeur que lui, grande zone pour le pouce */
 .game-strip { width: 100%; max-width: 420px; height: 110px; margin: 0 auto; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 12px; border: 2px dashed var(--ink); color: var(--muted, inherit); touch-action: none; user-select: none; font-size: 16px; }
 #fire { touch-action: none; user-select: none; }
+.tag.stage-monte { background: var(--ink); border-color: var(--ink); color: var(--paper); }   /* étape « Monté » : noir plein (distinct des couleurs d'état) */

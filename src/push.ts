@@ -3,6 +3,9 @@
 import { supabase } from './supabase';
 import { can } from './store';
 import { isStandalone } from './install';
+import { prepAlerts } from './prepSheet';
+import { todayStr } from './logic';
+import type { Data } from './types';
 
 export const VAPID_PUBLIC_KEY = 'BCD_wF5cDyfY5fKoV9Jg3zWFyEy9hQ-ddz6HEcyIgXHtdl66LixKLBWfhS5fN1BgZ79B1YX4s1tpx-CgtzMScBE';
 
@@ -149,6 +152,20 @@ export function listenPushNavigation(): void {
 
 /** Prévient les personnes concernées quand un projecteur vient d'être retiré d'un spectacle (panne / SAV). Appelé après chaque synchro :
  *  n'importe quel appareil connecté peut le faire, la fonction serveur ne notifie chaque retrait qu'une seule fois. Silencieux en cas d'échec. */
+const askedPrep = new Set<string>();
+/** Alerte « la prépa a changé depuis l'édition de la feuille » : à chaque synchro, pour chaque écart pas encore notifié, on demande l'envoi.
+ *  Le serveur réserve l'écart (une seule notification par écart, même si plusieurs appareils insistent). Silencieux en cas d'échec : le bandeau reste visible. */
+export async function notifyPrepChanges(data: Data): Promise<void> {
+  try {
+    if (!navigator.onLine) return;
+    for (const a of prepAlerts(data, todayStr())) {
+      const key = a.showId + a.hash;
+      if (!a.notify || askedPrep.has(key)) continue;
+      askedPrep.add(key);                                                    // une demande par écart et par session
+      await callPush({ action: 'prep', show_id: a.showId, hash: a.hash, detail: a.lines.join(' · ').slice(0, 300) });
+    }
+  } catch { /* au mieux */ }
+}
 const asked = new Set<string>();
 export async function notifyRemovals(list: { id: string; push_sent_at: string | null; created_at: string }[]): Promise<void> {
   try {
