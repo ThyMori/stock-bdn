@@ -1,4 +1,5 @@
 // Écran de scan du spectacle : menu « Affecter des positions » / « Patcher », puis le mode choisi.
+import { NO_LAMP } from '../lamps';
 import QrScanner from 'qr-scanner';
 import { startScan } from './torch';
 import { POSITION_GROUPS } from '../patch';
@@ -132,7 +133,8 @@ export function openScanFlow(showId: string, onChange: () => void): void {
       busy = true;
       try {
         if (t.ask && !await confirmBox(t.ask)) { say(`N° ${n} non affecté.`); return; }
-        const r = await rpcCall('assign_items', { p_show: showId, p_items: [n], p_lamp: t.lamp, ...(t.zone ? { p_zone: t.zone } : {}) });   // p_zone seulement s'il est précisé
+        const lampArg = t.lamp ?? (isParItem(view(), n) ? view().items.find((i) => i.id === n)?.lamp_id || NO_LAMP : null);   // PAR sans lampe précisée ni sur la fiche : « Sans lampe » (jamais refusé)
+        const r = await rpcCall('assign_items', { p_show: showId, p_items: [n], p_lamp: lampArg, ...(t.zone ? { p_zone: t.zone } : {}) });   // p_zone seulement s'il est précisé
         if (r.error) { say(r.error, true); return; }
         const res = r.data as { added: number[]; skipped: { item: number; reason: string }[] } | null;
         if (res?.skipped.length) { say(`N° ${n} refusé : ${res.skipped[0].reason}`, true); return; }

@@ -336,6 +336,9 @@ Sur l'écran de connexion, « Demander à s'inscrire » ouvre un formulaire (pr�
 - **Droits** : voir = tout le monde ; pastille et interrupteur = régisseur général et admin (vérifié en base).
 - Non repris : l'auto-répartition (`reallocate_all`) ignore les positions (les demandes n'en ont pas).
 
+## PAR sans lampe acceptés au scan (v1.73.4)
+Lors d'une affectation par scan (« Affecter des positions » et « Préparer »), un PAR dont la fiche n'a **aucune lampe** n'est plus refusé : il est affecté avec la lampe « Sans lampe ». En « Préparer », si la demande ne précise pas de lampe, le PAR garde la lampe de sa fiche, ou « Sans lampe » s'il n'en a pas. Aucun changement en base.
+
 ## Positions de la « répartition » prises en compte (v1.73.3)
 Les positions saisies dans « Matériel demandé → Répartir » (ex. P5 : 4, P6 : 2) ne sont pas liées à un n° précis. Le rapport de démontage et la liste de prépa les utilisent maintenant pour les projecteurs affectés **sans position sur la feuille de patch** (`plannedPositions` dans `src/slots.ts`) : ceux qui ont déjà une position la gardent, les autres prennent les places restantes (même zone d'abord, par n° croissant). Elles sont marquées **« (prévue) »** sur les PDF. Dès qu'une position est saisie sur la feuille de patch, elle remplace la prévue. Aucun changement en base.
 

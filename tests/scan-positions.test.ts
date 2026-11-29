@@ -16,6 +16,6 @@ assert.deepEqual(classifyScan(data, 's', 1, [3]), { ok: true, inShow: false });
 assert.deepEqual(classifyScan(data, 's', 1, [1]), { ok: false, msg: 'N° 1 déjà dans le lot.' });
 // lot : 3 déjà dans le spectacle ; 1 et 4 à affecter (une lampe chacun) ; 2 est un PAR sans lampe → refusé
 const r = splitLot(data, 's', [3, 1, 2, 4]);
-assert.deepEqual(r.inShow, [3]); assert.deepEqual(r.noLamp, [2]);
-assert.deepEqual([...r.out.entries()], [['L1', [1]], ['L2', [4]]]);
+assert.deepEqual(r.inShow, [3]); assert.deepEqual(r.noLamp, []); assert.deepEqual(r.out.get('sans-lampe'), [2], 'PAR sans lampe : accepté, groupé « Sans lampe »');
+assert.deepEqual([...r.out.entries()], [['L1', [1]], ['sans-lampe', [2]], ['L2', [4]]]);   // le PAR n° 2 (sans lampe) est accepté, dans l'ordre du lot
 console.log('scan-positions OK');
