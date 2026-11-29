@@ -21,4 +21,16 @@ assert.equal(p.fromDessous, 2); assert.equal(p.fromStock3, 1);              // 4
 // zone non retenue : déduite de la position
 const d2 = { ...d, showItems: d.showItems.map((r) => (r.show_id === 'B' && r.item_id === 6 ? { ...r, zone: '' } : r)) } as Data;
 assert.equal(teardownPlan(d2, 'A', 'B').mount.find((r) => r.id === 6)?.zone, 'corbeille');
+// positions saisies dans la « répartition » de la demande (pas encore sur la feuille de patch) : elles sont prises en compte, marquées « prévue »
+{
+  const d3 = { ...EMPTY_DATA, shows: [A, B], models: [{ id: 'M', name: 'PC' }], types: [{ id: 't', name: 'PC' }], items: [1, 2, 3, 4].map((i) => it(i, false)),
+    showItems: [si('A', 1), si('A', 2), si('A', 3), si('B', 1, 'plateau'), si('B', 2, 'plateau'), si('B', 3, 'plateau'), si('B', 4, 'plateau')],
+    patchLines: [pl('A', 1, 'sol'), pl('A', 2, 'sol'), pl('A', 3, 'sol'), pl('B', 4, 'P6')],            // seul le n° 4 a déjà sa position sur la feuille de patch
+    showDemands: [{ id: 'd', show_id: 'B', model_id: 'M', lamp_id: null, qty: 4, missing: 0 }],
+    showDemandSlots: [{ id: 's1', show_id: 'B', demand_id: 'd', zone: 'plateau', position: 'P5', qty: 2 }, { id: 's2', show_id: 'B', demand_id: 'd', zone: 'plateau', position: 'P6', qty: 2 }] } as unknown as Data;
+  const q = teardownPlan(d3, 'A', 'B');
+  const all = [...q.keep, ...q.move, ...q.mount].map((r) => [r.id, r.newPos, r.est]);
+  assert.deepEqual(all.sort((a, b) => Number(a[0]) - Number(b[0])), [[1, 'P5', true], [2, 'P5', true], [3, 'P6', true], [4, 'P6', false]], 'n° 4 garde P6 (réel) ; P6 a encore 1 place, P5 en a 2');
+  assert.deepEqual(q.move.map((r) => r.id).sort(), [1, 2, 3], 'ils passent de « sol » à une position prévue : à déplacer');
+}
 console.log('teardown OK');

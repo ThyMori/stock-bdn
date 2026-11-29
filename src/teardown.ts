@@ -7,6 +7,7 @@ import { drawAccessorySection, drawGelSection, drawHolderSection } from './prepP
 import { sentToSav } from './keepFault';
 import type { PdfCtx } from './prepPdf';
 import { zoneLabel, zoneOfPosition } from './zones';
+import { plannedPositions } from './slots';
 import type { Zone } from './zones';
 
 const DAY = (iso: string) => iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4);
@@ -39,7 +40,7 @@ export function compareShows(data: Data, curId: string, nextId: string): Teardow
 }
 
 /** Une ligne du plan de démontage / remontage : un projecteur et ce qu'on doit en faire. */
-export interface PlanRow extends TdRow { oldPos: string; newPos: string; origin: string; originKind: string; zone: Zone }
+export interface PlanRow extends TdRow { oldPos: string; newPos: string; origin: string; originKind: string; zone: Zone; est: boolean }
 /** Plan complet : ce qui part au stock (dessous / 3e), ce qui reste en place, ce qui bouge, ce qui est à monter. */
 export interface Plan { dessous: PlanRow[]; stock3: PlanRow[]; keep: PlanRow[]; move: PlanRow[]; mount: PlanRow[]; fromDessous: number; fromStock3: number }
 
@@ -53,7 +54,11 @@ export function teardownPlan(data: Data, curId: string, nextId: string): Plan {
   const lab = (p: string) => p || 'position non renseignée';
   // zone du projecteur dans le prochain spectacle : celle retenue à l'affectation, sinon celle de sa position sur la feuille de patch
   const zoneIn = (id: number, pos: string): Zone => ((data.showItems.find((x) => x.show_id === nextId && x.item_id === id)?.zone ?? '') as Zone) || zoneOfPosition(pos);
-  const ext = (r: TdRow): PlanRow => { const newPos = patchPosition(data, nextId, r.id); return { ...r, oldPos: patchPosition(data, curId, r.id), newPos, origin: '', originKind: '', zone: zoneIn(r.id, newPos) }; };
+  const planned = plannedPositions(data, nextId);     // positions prévues par la « répartition » des demandes, quand la feuille de patch n'en a pas encore
+  const ext = (r: TdRow): PlanRow => {
+    const real = patchPosition(data, nextId, r.id), newPos = real || planned.get(r.id) || '';
+    return { ...r, oldPos: patchPosition(data, curId, r.id), newPos, est: !real && !!newPos, origin: '', originKind: '', zone: zoneIn(r.id, newPos) };
+  };
   const blue = (id: number) => !!data.items.find((i) => i.id === id)?.blue_dot;
   const sortPos = (a: PlanRow, b: PlanRow) => lab(a.newPos).localeCompare(lab(b.newPos), 'fr', { numeric: true }) || a.type.localeCompare(b.type, 'fr') || a.model.localeCompare(b.model, 'fr', { numeric: true }) || a.id - b.id;
   const stored = td.store.map(ext);
@@ -134,9 +139,9 @@ export async function buildTeardownPdf(data: Data, curId: string, nextId: string
   const from = (r: PlanRow) => (r.oldPos ? `était : ${r.oldPos}` : '');
   section('À stocker dessous', 'projecteurs sans pastille, absents du spectacle suivant', plan.dessous, '', from);
   section('À stocker au 3e', 'projecteurs à pastille bleue, absents du spectacle suivant', plan.stock3, '', from, true);
-  section('À garder en place', 'même position dans les deux spectacles (cintres, allemandes, passerelles, sols, pont coupole…)', plan.keep, 'LAMPE', (r) => zt(r) + r.newPos);
-  section('À déplacer', 'dans les deux spectacles, à une autre position', plan.move, 'LAMPE', (r) => `${zt(r)}${r.oldPos || '?'} > ${r.newPos || '?'}`);
-  section('À monter', 'nouveaux pour le spectacle suivant, avec leur provenance', plan.mount, 'LAMPE REQUISE', (r) => `${zt(r)}${r.newPos || 'position ?'}  (de : ${r.origin})`);
+  section('À garder en place', 'même position dans les deux spectacles (cintres, allemandes, passerelles, sols, pont coupole…)', plan.keep, 'LAMPE', (r) => zt(r) + r.newPos + (r.est ? ' (prévue)' : ''));
+  section('À déplacer', 'dans les deux spectacles, à une autre position', plan.move, 'LAMPE', (r) => `${zt(r)}${r.oldPos || '?'} > ${r.newPos ? r.newPos + (r.est ? ' (prévue)' : '') : '?'}`);
+  section('À monter', 'nouveaux pour le spectacle suivant, avec leur provenance', plan.mount, 'LAMPE REQUISE', (r) => `${zt(r)}${r.newPos ? r.newPos + (r.est ? ' (prévue)' : '') : 'position ?'}  (de : ${r.origin})`);
   const sav = sentToSav(data, curId);
   if (sav.length) {   // pannes non bloquantes : le projecteur a joué ce spectacle, il part en SAV ensuite (SAV déjà créé sans date de fin)
     ensure(30); y += 8;

@@ -32,3 +32,31 @@ export function slotsText(slots: Slot[], labels: Record<string, string>): string
     return `${labels[z] ?? z} ${zoneCount(slots, z)}${det.length ? ` (${det.join(', ')})` : ''}`;
   }).join(' · ');
 }
+
+/** Positions PRÉVUES par la répartition des demandes, pour les projecteurs affectés qui n'ont pas (encore) de position sur la feuille de patch.
+ *  Les projecteurs sont interchangeables : pour chaque demande, ceux qui ont déjà une position la gardent (et consomment une place de cette position) ;
+ *  les autres prennent les places restantes, dans la zone de leur affectation d'abord, puis n'importe où, par numéro croissant. Résultat : n° → position. */
+export function plannedPositions(data: Data, showId: string): Map<number, string> {
+  const out = new Map<number, string>();
+  for (const d of data.showDemands.filter((x) => x.show_id === showId)) {
+    const slots = slotsOf(data, d.id).filter((s) => s.position !== null).map((s) => ({ ...s }));
+    if (!slots.length) continue;
+    const own = data.showItems.filter((r) => r.show_id === showId && !r.problem && data.items.find((i) => i.id === r.item_id)?.model_id === d.model_id && (!d.lamp_id || r.lamp_id === d.lamp_id))
+      .sort((a, b) => a.item_id - b.item_id);
+    const posOf = (id: number) => data.patchLines.find((l) => l.show_id === showId && l.item_id === id)?.position ?? '';
+    const free: typeof own = [];
+    for (const r of own) {
+      const p = posOf(r.item_id), s = p ? slots.find((x) => x.position === p && x.qty > 0) : undefined;
+      if (s) s.qty--;                       // il a déjà sa position : elle consomme une place
+      else if (!p) free.push(r);            // sans position : il prendra une place restante
+    }
+    for (const pass of [0, 1]) {            // 1re passe : même zone ; 2e passe : n'importe quelle place restante
+      for (const r of [...free]) {
+        const s = slots.find((x) => x.qty > 0 && (pass === 1 || x.zone === r.zone));
+        if (!s) continue;
+        s.qty--; out.set(r.item_id, s.position!); free.splice(free.indexOf(r), 1);
+      }
+    }
+  }
+  return out;
+}

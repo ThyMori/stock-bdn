@@ -336,6 +336,9 @@ Sur l'écran de connexion, « Demander à s'inscrire » ouvre un formulaire (pr�
 - **Droits** : voir = tout le monde ; pastille et interrupteur = régisseur général et admin (vérifié en base).
 - Non repris : l'auto-répartition (`reallocate_all`) ignore les positions (les demandes n'en ont pas).
 
+## Positions de la « répartition » prises en compte (v1.73.3)
+Les positions saisies dans « Matériel demandé → Répartir » (ex. P5 : 4, P6 : 2) ne sont pas liées à un n° précis. Le rapport de démontage et la liste de prépa les utilisent maintenant pour les projecteurs affectés **sans position sur la feuille de patch** (`plannedPositions` dans `src/slots.ts`) : ceux qui ont déjà une position la gardent, les autres prennent les places restantes (même zone d'abord, par n° croissant). Elles sont marquées **« (prévue) »** sur les PDF. Dès qu'une position est saisie sur la feuille de patch, elle remplace la prévue. Aucun changement en base.
+
 ## Lecture complète des tables, PDF avec données fraîches (v1.73.2)
 - Le serveur ne renvoie que **1000 lignes par requête** : au-delà, la fin d'une table était coupée en silence (ex. les lignes de patch du spectacle le plus récent, d'où des positions « ? » dans le rapport de démontage). `pull()` lit maintenant chaque table **par pages de 1000**, triées de façon stable (tri demandé puis clé de la table).
 - La liste de prépa et le rapport de démontage **rechargent les données** (si en ligne) avant de générer le PDF : des positions saisies sur un autre appareil sont prises en compte.

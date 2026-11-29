@@ -1,3 +1,4 @@
+import { plannedPositions } from './slots';
 import { loanRows } from './lampLoans';
 import { GEL_COLORS } from './types';
 import type { Data } from './types';
@@ -116,7 +117,7 @@ function originOf(data: Data, show: Show | undefined, itemId: number): Pick<Prep
   const line = data.patchLines.find((l) => l.show_id === show.id && l.item_id === itemId);
   const origin: Origin = p.kind === 'show' ? 'monte' : p.kind === 'stock3' ? 'stock3' : 'dessous';
   const storage: PrepRow['storage'] = origin === 'stock3' || (origin === 'monte' && data.items.find((i) => i.id === itemId)?.blue_dot) ? 'stock3' : 'dessous';   // stockage normal : 3e si pastille bleue
-  return { origin, storage, from: p.kind === 'show' ? `${p.position || '?'} (${p.show})` : p.kind === 'stock3' ? 'stock 3e' : 'stock dessous', position: patchPosition(data, show.id, itemId), accessories: line?.accessories ?? [] };
+  return { origin, storage, from: p.kind === 'show' ? `${p.position || '?'} (${p.show})` : p.kind === 'stock3' ? 'stock 3e' : 'stock dessous', position: patchPosition(data, show.id, itemId) || (plannedPositions(data, show.id).get(itemId) ?? '') && `${plannedPositions(data, show.id).get(itemId)} (prévue)`, accessories: line?.accessories ?? [] };
 }
 
 /** Prêts / locations du spectacle : « 4 × PAR64 CP62 prêtés par X », dates, et accessoires cumulés des lignes de patch rattachées. */
