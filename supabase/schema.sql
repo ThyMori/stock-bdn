@@ -1896,7 +1896,7 @@ begin
   elsif p_field in ('curve', 'accessories') then
     if jsonb_typeof(p_value) <> 'array' then raise exception 'Liste attendue' using errcode = '22023'; end if;
     select coalesce(array_agg(distinct v), '{}') into arr from jsonb_array_elements_text(p_value) v;
-    ok := case p_field when 'curve' then array['lineaire','onoff','autre','direct'] else array['iris','gobo','volets','autre'] end;
+    ok := case p_field when 'curve' then array['lineaire','halog','linea','park','nodim','pilot','fluor','direct'] else array['iris','gobo','volets','autre'] end;
     if not (arr <@ ok) then raise exception 'Choix inconnu' using errcode = '22023'; end if;
     if p_field = 'curve' and cardinality(arr) <> 1 then raise exception 'Une courbe ne peut avoir qu''un seul choix' using errcode = '22023'; end if;
     if p_field = 'curve' and not ('direct' = any (arr)) then   -- plus de DIRECT : l'adresse DMX n'a plus de sens
@@ -2310,6 +2310,11 @@ begin
 end $$;
 revoke all on function set_lamp_loan(uuid, text, int, text) from public, anon;
 grant execute on function set_lamp_loan(uuid, text, int, text) to authenticated;
+
+-- ---------- v1.71.0 : nouvelles courbes de la feuille de patch (Lin. L, Halog, Linea, Park, NoDim, Pilot, Fluor, DIRECT) ----------
+-- Anciennes valeurs : « onoff » devient « nodim », « autre » devient la courbe de base « lineaire » (rejouable : sans effet la 2e fois).
+update patch_lines set curve = '{nodim}'::text[] where curve = '{onoff}'::text[];
+update patch_lines set curve = '{lineaire}'::text[] where curve = '{autre}'::text[];
 
 -- v1.68.5 : rattrapage — spectacles EN COURS : la lampe affichée sur la feuille de patch est la lampe réellement montée (changements de lampe faits avant la v1.68.3)
 update show_items si set lamp_id = i.lamp_id

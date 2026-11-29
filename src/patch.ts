@@ -15,7 +15,8 @@ export interface PatchLine {
 
 /** Courbes de gradateur (plusieurs choix possibles ; « linéaire » est la valeur de base). */
 export const CURVES: { k: string; label: string }[] = [
-  { k: 'lineaire', label: 'Linéaire' }, { k: 'onoff', label: 'Off/On' }, { k: 'autre', label: 'Autre' }, { k: 'direct', label: 'DIRECT' }
+  { k: 'lineaire', label: 'Lin. L' }, { k: 'halog', label: 'Halog' }, { k: 'linea', label: 'Linea' }, { k: 'park', label: 'Park' },   // « lineaire » (Lin. L) = courbe de base
+  { k: 'nodim', label: 'NoDim' }, { k: 'pilot', label: 'Pilot' }, { k: 'fluor', label: 'Fluor' }, { k: 'direct', label: 'DIRECT' }
 ];
 export const ACCESSORIES: { k: string; label: string }[] = [
   { k: 'iris', label: 'Iris' }, { k: 'gobo', label: 'Gobo' }, { k: 'volets', label: 'Volets' }, { k: 'autre', label: 'Autre' }

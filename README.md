@@ -336,6 +336,9 @@ Sur l'écran de connexion, « Demander à s'inscrire » ouvre un formulaire (pr�
 - **Droits** : voir = tout le monde ; pastille et interrupteur = régisseur général et admin (vérifié en base).
 - Non repris : l'auto-répartition (`reallocate_all`) ignore les positions (les demandes n'en ont pas).
 
+## Nouvelles courbes de la feuille de patch (v1.71.0)
+Choix : **Lin. L** (courbe de base), Halog, Linea, Park, NoDim, Pilot, Fluor, DIRECT. Les anciennes lignes sont converties : « Off/On » devient NoDim, « Autre » devient Lin. L. Les clés techniques restent `lineaire` (= Lin. L), `halog`, `linea`, `park`, `nodim`, `pilot`, `fluor`, `direct`.
+
 ## PAR « sans lampe », lampes prêtées et liste de prépa sans projecteur (v1.70.0)
 Cas type : une compagnie vient avec ses lampes de PAR.
 - **« Sans lampe »** est une lampe du catalogue (id `sans-lampe`) : proposée dans les demandes de matériel, l'affectation, le changement rapide de lampe, la fiche du projecteur et la modification par lot. La fiche d'un PAR affiche donc toujours son état réel (« Sans lampe »), et la feuille de patch aussi.
@@ -420,7 +423,7 @@ La colonne Focus est remplacée par **État** (rond) : vide par défaut ; **clic
 
 ## Feuille de patch / focus (v1.23.0, complétée jusqu'en v1.30.0)
 
-Bouton bleu « Patch / Focus » dans l'en-tête d'une fiche de spectacle (`#/patch/<id>`). Une ligne par projecteur affecté, plus les lignes « sans projecteur » (N/C : prêté, loué, autre). Colonnes : circuit, grada, courbe (un seul choix : Linéaire par défaut, Off/On, Autre, DIRECT), DMX (seulement si DIRECT, `univers-adresse`), ID, modèle (lampe pour les PAR), gélatines, accessoires, position, focus, notes. Clic sur un en-tête = tri (vides toujours en dernier). Enregistrement automatique ; hors ligne = lecture seule.
+Bouton bleu « Patch / Focus » dans l'en-tête d'une fiche de spectacle (`#/patch/<id>`). Une ligne par projecteur affecté, plus les lignes « sans projecteur » (N/C : prêté, loué, autre). Colonnes : circuit, grada, courbe (un seul choix : Lin. L par défaut, Halog, Linea, Park, NoDim, Pilot, Fluor, DIRECT), DMX (seulement si DIRECT, `univers-adresse`), ID, modèle (lampe pour les PAR), gélatines, accessoires, position, focus, notes. Clic sur un en-tête = tri (vides toujours en dernier). Enregistrement automatique ; hors ligne = lecture seule.
 
 | Qui | Droit sur la feuille |
 |---|---|
@@ -472,6 +475,7 @@ Bouton bleu « Patch / Focus » dans l'en-tête d'une fiche de spectacle (`#/pat
 | `schema.sql` (v1.52.0) | fonction `report_fault_sav` | v1.52.0 |
 | `schema.sql` (v1.57.1) | fonction `immo_last_day`, règles de disponibilité (`item_conflict`, `item_blocked`, `reallocate_all`), `resolve_fault` referme le SAV | v1.57.1 |
 | `schema.sql` (v1.63.0) | table `game_scores`, fonctions `submit_score` et `delete_score` (jeu caché) | v1.63.0 |
+| `schema.sql` (v1.71.0) | nouvelles courbes de patch ; Off/On → NoDim, Autre → Lin. L | v1.71.0 |
 | `schema.sql` (v1.70.0) | lampe « Sans lampe », table `show_lamp_loans`, fonction `set_lamp_loan`, `set_lamp` accepte « Sans lampe » | v1.70.0 |
 | `schema.sql` (v1.68.3) | `set_lamp` répercute le changement de lampe sur les spectacles en cours (feuille de patch) | v1.68.3 |
 | `schema.sql` (v1.68.0) + fonction `push-notify` à redéployer | retrait automatique d'un projecteur en panne / SAV d'un spectacle à venir : table `show_removals`, `push_targets_removal`, `reallocate_all` ; l'action `removals` de la fonction envoie la notification | v1.68.0 |
