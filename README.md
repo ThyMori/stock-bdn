@@ -17,7 +17,8 @@ PWA de suivi du parc de projecteurs (remplace l'appli AppSheet). Hors ligne, sca
 | Créer des projecteurs, imprimer les étiquettes QR | | | ✅ | ✅ |
 | Inviter des utilisateurs (prénom, nom, e-mail, rôle), changer leur nom et leur rôle, révoquer / rétablir leur accès | | | ✅ (techniciens et régisseurs uniquement) | ✅ (tous) |
 | Consulter / purger le journal d'activité (Plus → Journal) | | | | ✅ |
-| Modifier / supprimer un projecteur, éditer modèles, lampes, référentiels | | | | ✅ |
+| Éditer le catalogue : modèles, lampes, référentiels (ajouter, modifier, supprimer) | | | ✅ | ✅ |
+| Modifier / supprimer un projecteur | | | | ✅ |
 
 Les droits sont appliqués **par la base** (RLS + fonctions SQL), pas seulement par l'interface. Un accès révoqué est coupé au niveau de la base.
 
@@ -336,6 +337,9 @@ Sur l'écran de connexion, « Demander à s'inscrire » ouvre un formulaire (pr�
 - **Droits** : voir = tout le monde ; pastille et interrupteur = régisseur général et admin (vérifié en base).
 - Non repris : l'auto-répartition (`reallocate_all`) ignore les positions (les demandes n'en ont pas).
 
+## Catalogue ouvert au régisseur général (v1.74.0)
+Les menus **Plus → Modèles**, **Lampes** et **Familles, types, douilles, porte-filtres** sont accessibles au régisseur général comme à l'admin : ajouter, modifier, supprimer. Droit appliqué par la base (règles `*_write` des six tables du catalogue) : **`schema.sql` à rejouer**. Restent réservés à l'admin : le journal, la modification / suppression d'un projecteur, les comptes de régisseur général et d'admin.
+
 ## PAR sans lampe acceptés au scan (v1.73.4)
 Lors d'une affectation par scan (« Affecter des positions » et « Préparer »), un PAR dont la fiche n'a **aucune lampe** n'est plus refusé : il est affecté avec la lampe « Sans lampe ». En « Préparer », si la demande ne précise pas de lampe, le PAR garde la lampe de sa fiche, ou « Sans lampe » s'il n'en a pas. Aucun changement en base.
 
@@ -497,6 +501,7 @@ Bouton bleu « Patch / Focus » dans l'en-tête d'une fiche de spectacle (`#/pat
 | `schema.sql` (v1.52.0) | fonction `report_fault_sav` | v1.52.0 |
 | `schema.sql` (v1.57.1) | fonction `immo_last_day`, règles de disponibilité (`item_conflict`, `item_blocked`, `reallocate_all`), `resolve_fault` referme le SAV | v1.57.1 |
 | `schema.sql` (v1.63.0) | table `game_scores`, fonctions `submit_score` et `delete_score` (jeu caché) | v1.63.0 |
+| `schema.sql` (v1.74.0) | écriture du catalogue (`families`, `item_types`, `sockets`, `filter_sizes`, `lamps`, `models`) ouverte au régisseur général | v1.74.0 |
 | `schema.sql` (v1.73.0) | `set_show_mounted` accepte le dernier jour d'exploitation | v1.73.0 |
 | `schema.sql` (v1.72.0) + fonction `push-notify` | `stage_override`, `show_prep_sheets`, `save_prep_sheet`, `set_show_stage`, `push_targets_prep`, `add_immo(… p_force)` ; action `prep` de la fonction | v1.72.0 |
 | `schema.sql` (v1.71.0) | nouvelles courbes de patch ; Off/On → NoDim, Autre → Lin. L | v1.71.0 |

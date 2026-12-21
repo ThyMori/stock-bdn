@@ -97,13 +97,13 @@ const SECTIONS: Section[] = [
   ] },
   { title: 'Gestion du parc et des accès', show: () => can('regisseur_general'), items: [
     '<b>Plus → Ajouter des projecteurs</b> : nouvelles unités dans le parc. <b>Plus → Étiquettes QR</b> : imprimer les stickers.',
+    '<b>Plus → Modèles, Lampes, Familles / types / douilles / porte-filtres</b> : le catalogue. Ajouter, modifier, supprimer (connexion nécessaire).',
     '<b>Plus → Utilisateurs et droits</b> : inviter des personnes (prénom, nom, e-mail, rôle), changer un nom ou un rôle, révoquer ou rétablir un accès sans supprimer le compte. Un régisseur général gère les techniciens et les régisseurs ; l\'administrateur gère tout le monde.',
     '<b>Demandes d\'inscription</b> : les administrateurs les voient dans Utilisateurs et droits (Inviter ou Refuser) et sont prévenus par notification.',
     '<b>Spectacles</b> : création, modification, suppression, assignation des régisseurs, prêts et locations. <b>Prêt / SAV</b> d\'un projecteur : sur sa fiche.'
   ] },
   { title: 'Administration', show: () => can('admin'), items: [
     '<b>Plus → Journal</b> : qui a fait quoi, connexions et départs compris. Tu peux le purger.',
-    '<b>Modèles, lampes, familles, types, douilles, porte-filtres</b> : le catalogue, dans Plus.',
     '<b>Pastille rouge « update en cours »</b> : une mise à jour de la base (Supabase) est à faire avant que la nouvelle version marche en entier.'
   ] }
 ];

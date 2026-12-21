@@ -27,13 +27,12 @@ async function callAdmin(body: Record<string, unknown>): Promise<unknown> {
 
 interface SignupRequest { id: string; first_name: string; last_name: string; email: string; message: string; created_at: string }
 
-const ALL_TABS: [string, string][] = [['items', 'Projecteurs'], ['models', 'Modèles'], ['lamps', 'Lampes'], ['refs', 'Référentiels'], ['users', 'Utilisateurs']];
+const TABS: [string, string][] = [['items', 'Projecteurs'], ['models', 'Modèles'], ['lamps', 'Lampes'], ['refs', 'Référentiels'], ['users', 'Utilisateurs']];
 
 export const adminView: ViewFactory = ([want = 'items']) => ({
   mount(root) {
-    // Le régisseur général n'a accès qu'aux projecteurs (ajout) et aux utilisateurs ; le reste est réservé aux admins.
+    // Page ouverte dès le régisseur général (voir ROUTES) : toutes les sections, catalogue compris. L'admin garde en plus tous les comptes et les demandes d'inscription.
     const isAdmin = can('admin');
-    const TABS = ALL_TABS.filter(([k]) => isAdmin || k === 'items' || k === 'users');
     const section = TABS.some(([k]) => k === want) ? want : 'items';
     root.innerHTML = `<div class="page"><a href="#/more" class="sub">‹ Plus</a><h1>Administration</h1>
       <div class="chips">${TABS.map(([k, l]) => `<a class="chip" href="#/admin/${k}" aria-pressed="${k === section}">${l}</a>`).join('')}</div>

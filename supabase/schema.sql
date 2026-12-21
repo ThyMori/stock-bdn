@@ -927,10 +927,10 @@ begin
     execute format('drop policy if exists %I on %I', t || '_select', t);
     execute format('create policy %I on %I for select using (has_role(''technicien''))', t || '_select', t);
   end loop;
-  -- catalogue (familles, types, douilles, porte-filtres, lampes, modèles) : écriture = admin
+  -- catalogue (familles, types, douilles, porte-filtres, lampes, modèles) : écriture = régisseur général et admin (v1.74.0)
   foreach t in array array['families','item_types','sockets','filter_sizes','lamps','models'] loop
     execute format('drop policy if exists %I on %I', t || '_write', t);
-    execute format('create policy %I on %I for all using (has_role(''admin'')) with check (has_role(''admin''))', t || '_write', t);
+    execute format('create policy %I on %I for all using (has_role(''regisseur_general'')) with check (has_role(''regisseur_general''))', t || '_write', t);
   end loop;
 end $$;
 
